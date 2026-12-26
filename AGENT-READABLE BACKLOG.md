@@ -1029,6 +1029,42 @@ After `[BUG-044]` and `[BUG-042]`, unless a third specimen forces the queue. Two
 * **Components Affected:** `.github/workflows/` (a new check running from the base branch), its tests, the documentation that states the check's limit.
 * **Acceptance Criteria:** The check runs from the base branch like `records-guard`, so a pull request can neither edit it nor run its own copy, and reads pull request content as data, never executed, with a read-only token and no secrets; it works for forks; its output escapes the text it quotes, so the log neither hides the characters nor repeats the instruction as plain text; tests cover malicious and legitimate cases, and the prompts, agents and commands already in the repository do not fail it; no new dependencies; the documentation states that it lowers the risk without detecting every injection, and a green check is not proof the text is safe.
 
+### [ ] `[FEAT-095]` Antigravity CLI workflows and agents rendered with agy tool names
+* **Description:** Intake of issue [#598](https://github.com/yeisonrestrepo/code-conductor/issues/598), part of the full Antigravity CLI parity set `[FEAT-100]` (#593). The `cc-*` workflows in `.agents/workflows/` are rendered from the Claude Code commands and still name Claude Code tools, skills and agents, so the model on agy guesses its closest equivalent; the issue names it the same class of defect as `[BUG-117]` on Codex.
+* **Impact:** Workflows and agents on Antigravity CLI instruct the model with tool, skill and agent names agy does not have, so what runs depends on the model's guess.
+* **Components Affected:** `lib/installer/harness-commands.mjs` (agy renders), `project-template/.agents/workflows/`, `project-template/.agents/plugins/code-conductor/agents/`, `tests/installer/harness-commands.test.js`.
+* **Acceptance Criteria:** `harness-commands` rewrites tool, agent and skill references to their agy names, drops or replaces what agy lacks, and a test fails on any leftover Claude Code-only name in the rendered agy files.
+
+### [ ] `[FEAT-096]` Per-role Gemini model for band agents on Antigravity CLI
+* **Description:** Intake of issue [#597](https://github.com/yeisonrestrepo/code-conductor/issues/597), part of the full Antigravity CLI parity set `[FEAT-100]` (#593). The band agents rendered for agy set no model, so every role runs on agy's default model.
+* **Impact:** On Antigravity CLI every band role runs on the same default model, with no fast or core tier per role and no way for the user to choose one.
+* **Components Affected:** `lib/installer/harness-commands.mjs` (agy agent renders), `project-template/.agents/plugins/code-conductor/agents/`, the installer's configuration and validation of model ids, `tests/installer/harness-commands.test.js`.
+* **Acceptance Criteria:** The agy plugin agents carry a model per role, rendered from the Claude Code agent's model tier (fast tier to a Gemini Flash model, core tier to a Gemini Pro model), overridable by the user in config to any Gemini model agy accepts; unknown model ids are rejected at install with a clear message; tests in `harness-commands`.
+
+### [ ] `[FEAT-097]` Guard coverage of every Antigravity CLI tool
+* **Description:** Intake of issue [#596](https://github.com/yeisonrestrepo/code-conductor/issues/596), part of the full Antigravity CLI parity set `[FEAT-100]` (#593). The agy guard blocks any tool outside `run_command`, `read_file`, `write_file`, `edit_file`, `invoke_subagent` and `send_message`, which covers browser tools, MCP tools, `define_subagent` and search; and agy has no search tool, so read-only roles cannot grep.
+* **Impact:** On Antigravity CLI every tool outside the six the guard maps is blocked rather than checked, and read-only band roles have no way to search the project.
+* **Components Affected:** `project-template/.agents/hooks/conductor-guard.mjs`, the agy band agent renders in `lib/installer/harness-commands.mjs`, `tests/hooks/antigravity-guard.test.js`, `tests/fixtures/antigravity-payloads.js`.
+* **Acceptance Criteria:** Measure agy's current tool set and arguments; map each inspectable tool to the guard (MCP to its `mcp__` form, `define_subagent` to `Agent`, browser tools explicitly allowed or denied by rule); read-only roles get a search path; unknown tools still block; tests per mapping.
+
+### [ ] `[FEAT-098]` Guard warnings and Guard 2 confirmation path on Antigravity CLI
+* **Description:** Intake of issue [#595](https://github.com/yeisonrestrepo/code-conductor/issues/595), part of the full Antigravity CLI parity set `[FEAT-100]` (#593). On agy the guard's warnings are not shown, and Guard 2's ask becomes a hard deny because an agy hook cannot ask.
+* **Impact:** On Antigravity CLI the model never sees the guard's warnings, and a command Guard 2 would put to the user is blocked silently with no way to approve it.
+* **Components Affected:** `project-template/.agents/hooks/conductor-guard.mjs`, `tests/hooks/antigravity-guard.test.js`.
+* **Acceptance Criteria:** Warnings reach the model (context injection or the hook's reason field); Guard 2's ask gives the user a path to approve (for example reason text naming the confirm step) instead of a silent block; tests pin both.
+
+### [ ] `[FEAT-099]` Orchestrator runs on Antigravity CLI under Guard 6
+* **Description:** Intake of issue [#594](https://github.com/yeisonrestrepo/code-conductor/issues/594), part of the full Antigravity CLI parity set `[FEAT-100]` (#593). `orchestrate.mjs` binds a run to `CLAUDE_CODE_SESSION_ID`, which agy does not set, so a `/cc-orchestrate` run cannot start on agy and Guard 6 is not in effect there.
+* **Impact:** `/cc-orchestrate` cannot be used on Antigravity CLI, and nothing stops a band agent there from dispatching or messaging during a run.
+* **Components Affected:** `scripts/orchestrate.mjs`, `scripts/session-id.mjs`, `project-template/.agents/hooks/conductor-guard.mjs` (the root conversation id it derives from transcripts), the orchestrate and agy guard tests.
+* **Acceptance Criteria:** A run binds to agy's root conversation id (the one the adapter already derives from transcripts); Guard 6 denies a band agent dispatching or messaging during the run; tests cover start, resume and the deny.
+
+### [ ] `[FEAT-100]` Full Antigravity CLI parity for every Gemini model
+* **Description:** Intake of issue [#593](https://github.com/yeisonrestrepo/code-conductor/issues/593), the umbrella of the Antigravity CLI parity set; it needs #594, #595, #596, #597 and #598. It closes every gap listed under *On Antigravity CLI* in the wiki's Harness Support page so code-conductor works fully on `agy` with any Gemini model. Its parts: the orchestrator run (`[FEAT-099]`, #594), guard warnings and Guard 2's question (`[FEAT-098]`, #595), tool coverage (`[FEAT-097]`, #596), a per-role Gemini model (`[FEAT-096]`, #597), and workflows and agents that speak agy tool names (`[FEAT-095]`, #598).
+* **Impact:** Antigravity CLI users get the same code-conductor behaviour as Claude Code users, with any Gemini model, instead of the rows the Harness Support page lists as unavailable.
+* **Components Affected:** Those of `[FEAT-095]` to `[FEAT-099]`, and `.github/wiki/pages/Harness-Support.md`.
+* **Acceptance Criteria:** The Harness Support table has no *Not available*, *Not in effect* or *cannot* row for agy, each backed by a test and a live check on agy.
+
 ### [X] `[BUG-062]` Test Suites Ran Bash Through the WSL Launcher, Which Cannot Open Native Paths
 * **DONE, shipped as `1.43.0` on 2026-11-07.** `tests/helpers/bash.js` resolves a bash that runs a probe script by its native path; the WSL launcher fails the probe and is passed over for Git for Windows' bash on Windows, while macOS/Linux resolve the same `bash` as before. `skip-baseline.json` adds only the Windows-only fallback row on the Linux legs and widens no existing skip. Landed from PR #105 (author Luis), intake of issue #92; the id is owner-minted at landing. Spec: `docs/superpowers/specs/2026-10-24-issue92-wsl-bash-probe-design.md`. Plan: `docs/superpowers/plans/2026-10-24-issue92-wsl-bash-probe.md`.
 * **Description:** With WSL's bash launcher first on PATH, the bash-running suites failed en masse (227 failures measured) because the launcher cannot open Windows-native script paths.
